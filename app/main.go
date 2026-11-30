@@ -2,12 +2,18 @@ package main
 
 import (
 	"net/http"
-	"fmt"
-
+	"context"
+	
 	"github.com/gin-gonic/gin"
+	
+	"fmt"
 )
 
 func main() {
+	ctx := context.Background()
+	db := NewDB(ctx)
+	fmt.Println(db)
+
 	r := gin.Default()
 
 	r.GET("/ping", func(c *gin.Context) {
