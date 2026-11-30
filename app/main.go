@@ -18,7 +18,7 @@ func main() {
 		panic(err)
 	}
 	
-	fmt.Println(db)
+	fmt.Println(products)
 
 	r := gin.Default()
 
