@@ -45,6 +45,26 @@ func main() {
 	
 		c.JSON(http.StatusOK, res)
 	})
+	
+	r.POST("/buy", func(c *gin.Context) {
+		var req struct {
+			Products []Order
+		}
+		
+		err := c.ShouldBindJSON(&req)
+		if err != nil {
+			panic(err)
+		}
+		
+		var res gin.H = make(gin.H)
+		
+		err = db.BuyProducts(req.Products)
+		if err != nil {
+			panic(err)
+		}
+	
+		c.JSON(http.StatusOK, res)
+	})
 
 	r.GET("/ping", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
