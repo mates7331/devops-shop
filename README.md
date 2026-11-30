@@ -1,5 +1,5 @@
 ```
-prusa-blackfriday-sim/
+devops-eshop/
 ├── .github/
 │   └── workflows/
 │       └── deploy.yml          # Podman build -> push do GHCR -> SSH deploy na VPS
@@ -13,7 +13,9 @@ prusa-blackfriday-sim/
 │   ├── app-service.yaml        # ClusterIP + Ingress (Traefik)
 │   ├── hpa.yaml                # HorizontalPodAutoscaler (min: 1, max: 8, targetCPU: 50%)
 │   └── monitoring-values.yaml  # Konfigurace pro lehký Prometheus + Grafana (nízká spotřeba RAM)
+├── sql/                        # Adresář s bash scripty, které inicializují tabulky v databázi
 ├── loadtest/
 │   └── blackfriday.js          # k6 scénář (klidný provoz -> špička -> návrat)
 └── README.md                   # Architektura, návod ke spuštění a screenshoty z Grafany
+
 ```
