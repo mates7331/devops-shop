@@ -4,23 +4,47 @@ import (
 	"net/http"
 	"context"
 	
-	"github.com/gin-gonic/gin"
-	
 	"fmt"
+	"os"
+	
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
 	ctx := context.Background()
-	db := NewDB(ctx)
-	
-	products, err := db.GetProducts()
+	db, err := NewDB(ctx)
 	if err != nil {
 		panic(err)
 	}
 	
-	fmt.Println(products)
+	hostname, err := os.Hostname()
+	if err != nil {
+		panic(err)
+	}
+	
+	podIP := os.Getenv("POD_IP")
+	if podIP == "" {
+		podIP = "n/a"
+		fmt.Println("POD_IP not set")
+	}
 
 	r := gin.Default()
+	
+	r.GET("/", func(c *gin.Context) {
+		var res gin.H = make(gin.H)
+		
+		products, err := db.GetProducts()
+		if err != nil {
+			panic(err)
+		}
+		
+		res["products"] = products 
+		
+		res["pod_hostname"] = hostname
+		res["pod_ip"] = podIP
+	
+		c.JSON(http.StatusOK, res)
+	})
 
 	r.GET("/ping", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
