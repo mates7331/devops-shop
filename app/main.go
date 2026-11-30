@@ -35,7 +35,10 @@ func main() {
 		
 		products, err := db.GetProducts()
 		if err != nil {
-			panic(err)
+			// TODO maybe handle nicely? don't send go error to client
+			res["error"] = err.Error()
+			c.JSON(http.StatusBadRequest, res)
+			return
 		}
 		
 		res["products"] = products 
@@ -47,20 +50,24 @@ func main() {
 	})
 	
 	r.POST("/buy", func(c *gin.Context) {
+		var res gin.H = make(gin.H)
+	
 		var req struct {
 			Products []Order
 		}
 		
 		err := c.ShouldBindJSON(&req)
 		if err != nil {
-			panic(err)
+			res["error"] = "bad json"
+			c.JSON(http.StatusBadRequest, res)
+			return
 		}
-		
-		var res gin.H = make(gin.H)
 		
 		err = db.BuyProducts(req.Products)
 		if err != nil {
-			panic(err)
+			res["error"] = err.Error()
+			c.JSON(http.StatusBadRequest, res)
+			return
 		}
 	
 		c.JSON(http.StatusOK, res)

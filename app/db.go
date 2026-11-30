@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"errors"
+	"fmt"
 )
 
 const databaseUrl = "postgres://development:development@localhost:5432/devopseshop"
@@ -49,6 +50,7 @@ type Order struct {
 var ErrNotEnoughStock = errors.New("not enough in stock")
 
 func (db *DB) BuyProducts(products []Order) error {
+	// find
 	for _, order := range products {
 		var name string
 		var amount int
@@ -62,6 +64,28 @@ func (db *DB) BuyProducts(products []Order) error {
 		if amount < order.Amount {
 			return ErrNotEnoughStock
 		}
+	}
+	
+	// if all products amounts are ok, we can decrease stock amounts
+	ids := make([]int, len(products))
+	amounts := make([]int, len(products))
+	for i, order := range products {
+		ids[i] = order.Id
+		amounts[i] = order.Amount
+	}
+	
+	fmt.Println(ids)
+	fmt.Println(amounts)
+	
+	query := `
+		UPDATE products AS i
+		SET amount = i.amount - u.amount
+		FROM UNNEST($1::int[], $2::int[]) AS u(id, amount)
+		WHERE i.productid = u.id
+	`
+	_, err := db.conn.Exec(db.ctx, query, ids, amounts)
+	if err != nil {
+		return err
 	}
 	
 	return nil
