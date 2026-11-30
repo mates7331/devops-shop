@@ -1,0 +1,83 @@
+package main
+
+import (
+	"net/http"
+	"context"
+	
+	"fmt"
+	"os"
+	
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	ctx := context.Background()
+	db, err := NewDB(ctx)
+	if err != nil {
+		panic(err)
+	}
+	
+	hostname, err := os.Hostname()
+	if err != nil {
+		panic(err)
+	}
+	
+	podIP := os.Getenv("POD_IP")
+	if podIP == "" {
+		podIP = "n/a"
+		fmt.Println("POD_IP not set")
+	}
+
+	r := gin.Default()
+	
+	r.GET("/", func(c *gin.Context) {
+		var res gin.H = make(gin.H)
+		
+		products, err := db.GetProducts()
+		if err != nil {
+			// TODO maybe handle nicely? don't send go error to client
+			res["error"] = err.Error()
+			c.JSON(http.StatusBadRequest, res)
+			return
+		}
+		
+		res["products"] = products 
+		
+		res["pod_hostname"] = hostname
+		res["pod_ip"] = podIP
+	
+		c.JSON(http.StatusOK, res)
+	})
+	
+	r.POST("/buy", func(c *gin.Context) {
+		var res gin.H = make(gin.H)
+	
+		var req struct {
+			Products []Order
+		}
+		
+		err := c.ShouldBindJSON(&req)
+		if err != nil {
+			res["error"] = "bad json"
+			c.JSON(http.StatusBadRequest, res)
+			return
+		}
+		
+		err = db.BuyProducts(req.Products)
+		if err != nil {
+			res["error"] = err.Error()
+			c.JSON(http.StatusBadRequest, res)
+			return
+		}
+	
+		c.JSON(http.StatusOK, res)
+	})
+
+	r.GET("/ping", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"message": "pong",
+		})
+	})
+
+	r.Run()
+}
