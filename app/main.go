@@ -12,6 +12,12 @@ import (
 func main() {
 	ctx := context.Background()
 	db := NewDB(ctx)
+	
+	products, err := db.GetProducts()
+	if err != nil {
+		panic(err)
+	}
+	
 	fmt.Println(db)
 
 	r := gin.Default()
