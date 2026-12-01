@@ -31,3 +31,4 @@ spec:
                 name: devops-shop-service
                 port:
                   number: 80
+
