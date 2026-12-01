@@ -8,11 +8,20 @@ import (
 	"os"
 	
 	"github.com/gin-gonic/gin"
+	
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
 	ctx := context.Background()
-	db, err := NewDB(ctx)
+	
+	dbURL := os.Getenv("DB_URL")
+	if dbURL == "" {
+		dbURL = "postgres://development:development@localhost:5432/devopseshop"
+		fmt.Println("DB_URL not set")
+	}
+	
+	db, err := NewDB(ctx, dbURL)
 	if err != nil {
 		panic(err)
 	}
@@ -32,6 +41,8 @@ func main() {
 	
 	r.GET("/", func(c *gin.Context) {
 		var res gin.H = make(gin.H)
+		
+		// {"products":[{"id":1, "amount": 20}]}
 		
 		products, err := db.GetProducts()
 		if err != nil {
@@ -72,12 +83,8 @@ func main() {
 	
 		c.JSON(http.StatusOK, res)
 	})
-
-	r.GET("/ping", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"message": "pong",
-		})
-	})
+	
+	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 
 	r.Run()
 }

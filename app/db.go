@@ -4,17 +4,17 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"errors"
+	
+	"golang.org/x/crypto/bcrypt"
 	"fmt"
 )
-
-const databaseUrl = "postgres://development:development@localhost:5432/devopseshop"
 
 type DB struct {
 	conn *pgx.Conn
 	ctx context.Context
 }
 
-func NewDB(ctx context.Context) (DB, error) {
+func NewDB(ctx context.Context, databaseUrl string) (DB, error) {
 	conn, err := pgx.Connect(ctx, databaseUrl) // TOOD move to .env
 	if err != nil {
 		return DB{}, err
@@ -69,13 +69,18 @@ func (db *DB) BuyProducts(products []Order) error {
 	// if all products amounts are ok, we can decrease stock amounts
 	ids := make([]int, len(products))
 	amounts := make([]int, len(products))
+	
+	
 	for i, order := range products {
 		ids[i] = order.Id
 		amounts[i] = order.Amount
+		
+		// 15 takes around 2.5 seconds
+		a, err := bcrypt.GenerateFromPassword([]byte("bottleneck"), 15)
+		fmt.Println(a)
+		fmt.Println(err)
 	}
 	
-	fmt.Println(ids)
-	fmt.Println(amounts)
 	
 	query := `
 		UPDATE products AS i
