@@ -1,21 +1,40 @@
+## architektura
+
 ```
 devops-eshop/
-├── .github/
-│   └── workflows/
-│       └── deploy.yml          # Podman build -> push do GHCR -> SSH deploy na VPS
 ├── app/
-│   ├── main.go                 # Jednoduchý Go e-shop + Prometheus endpoint /metrics
+│   ├── main.go                 # Jednoduchý Go backend + Prometheus endpoint /metrics
+│   ├── db.go                 
 │   ├── go.mod
-│   └── Containerfile           # Multi-stage build (scratch/alpine image ~15 MB)
-├── k8s/
+│   ├── Dockerfile              # Multi-stage build (scratch/alpine image ~15 MB)
+│   └── README.md		# API dokumentace
+├── k3s/
 │   ├── postgres.yaml           # StatefulSet/Deployment + Service pro PostgreSQL
-│   ├── app-deployment.yaml     # Deployment e-shopu + nastavené CPU/RAM limity (nutné pro HPA!)
-│   ├── app-service.yaml        # ClusterIP + Ingress (Traefik)
-│   ├── hpa.yaml                # HorizontalPodAutoscaler (min: 1, max: 8, targetCPU: 50%)
-│   └── monitoring-values.yaml  # Konfigurace pro lehký Prometheus + Grafana (nízká spotřeba RAM)
+│   ├── deploym.yaml            # Deployment e-shopu + nastavené CPU/RAM limity
+│   ├── svc.yaml                # Load balancer - ClusterIP + Ingress (Traefik)
+│   └── hpa.yaml                # HorizontalPodAutoscaler (min: 1, max: 8, targetCPU: 50%)
 ├── sql/                        # Adresář s bash scripty, které inicializují tabulky v databázi
 ├── loadtest/
-│   └── blackfriday.js          # k6 scénář (klidný provoz -> špička -> návrat)
-└── README.md                   # Architektura, návod ke spuštění a screenshoty z Grafany
+│   └── test.js                 # Script, který otestuje Autoscaler
+└── README.md                   # Architektura
+```
 
+## instrukce ke spuštění
+
+je nutné mít předem nainstallované k3s
+
+```
+cd app
+podman build -f Dockerfile -t devops-shop:prod .
+podman save -o image.tar devops-shop:prod
+sudo /usr/local/bin/k3s ctr images import image.tar
+rm image.tar
+```
+
+```
+cd k3s
+kubectl apply -f postgres.yaml
+kubectl apply -f deployment.yaml
+kubectl apply -f svc.yaml
+kubectl apply -f hpa.yaml
 ```
