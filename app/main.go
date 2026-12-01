@@ -14,7 +14,14 @@ import (
 
 func main() {
 	ctx := context.Background()
-	db, err := NewDB(ctx)
+	
+	dbURL := os.Getenv("DB_URL")
+	if dbURL == "" {
+		dbURL = "postgres://development:development@localhost:5432/devopseshop"
+		fmt.Println("DB_URL not set")
+	}
+	
+	db, err := NewDB(ctx, dbURL)
 	if err != nil {
 		panic(err)
 	}

@@ -9,14 +9,12 @@ import (
 	"fmt"
 )
 
-const databaseUrl = "postgres://development:development@localhost:5432/devopseshop"
-
 type DB struct {
 	conn *pgx.Conn
 	ctx context.Context
 }
 
-func NewDB(ctx context.Context) (DB, error) {
+func NewDB(ctx context.Context, databaseUrl string) (DB, error) {
 	conn, err := pgx.Connect(ctx, databaseUrl) // TOOD move to .env
 	if err != nil {
 		return DB{}, err
