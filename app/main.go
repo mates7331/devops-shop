@@ -44,7 +44,7 @@ func main() {
 		
 		// {"products":[{"id":1, "amount": 20}]}
 		
-		products, err := db.GetProducts()
+		products, err := db.GetProducts(c.Request.Context())
 		if err != nil {
 			// TODO maybe handle nicely? don't send go error to client
 			res["error"] = err.Error()
@@ -74,7 +74,7 @@ func main() {
 			return
 		}
 		
-		err = db.BuyProducts(req.Products)
+		err = db.BuyProducts(c.Request.Context(), req.Products)
 		if err != nil {
 			res["error"] = err.Error()
 			c.JSON(http.StatusBadRequest, res)

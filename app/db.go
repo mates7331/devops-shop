@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"errors"
 	
 	"golang.org/x/crypto/bcrypt"
@@ -10,18 +11,25 @@ import (
 )
 
 type DB struct {
-	conn *pgx.Conn
-	ctx context.Context
+	pool *pgxpool.Pool
 }
 
-func NewDB(ctx context.Context, databaseUrl string) (DB, error) {
-	conn, err := pgx.Connect(ctx, databaseUrl) // TOOD move to .env
+func NewDB(ctx context.Context, databaseUrl string) (*DB, error) {
+	pool, err := pgxpool.New(ctx, databaseUrl)
 	if err != nil {
-		return DB{}, err
+		return nil, err
 	}
 
-	return DB{conn, ctx}, nil
-	// defer conn.Close(context.Background())
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+
+	return &DB{pool: pool}, nil
+}
+
+func (db *DB) Close() {
+	db.pool.Close()
 }
 
 type Product struct {
@@ -30,9 +38,9 @@ type Product struct {
 	Amount int
 }
 
-func (db *DB) GetProducts() ([]Product, error) {
+func (db *DB) GetProducts(ctx context.Context) ([]Product, error) {
 	query := `SELECT productID, name, amount FROM products`
-	rows, err := db.conn.Query(db.ctx, query)
+	rows, err := db.pool.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -49,14 +57,21 @@ type Order struct {
 
 var ErrNotEnoughStock = errors.New("not enough in stock")
 
-func (db *DB) BuyProducts(products []Order) error {
+func (db *DB) BuyProducts(ctx context.Context, products []Order) error {
+	tx, err := db.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	
+	defer tx.Rollback(ctx)
+
 	// find
 	for _, order := range products {
 		var name string
 		var amount int
 		
 		query := `SELECT name, amount FROM products WHERE productid=$1`
-		err := db.conn.QueryRow(db.ctx, query, order.Id).Scan(&name, &amount)
+		err := tx.QueryRow(ctx, query, order.Id).Scan(&name, &amount)
 		if err != nil {
 			return err
 		}
@@ -70,6 +85,20 @@ func (db *DB) BuyProducts(products []Order) error {
 	ids := make([]int, len(products))
 	amounts := make([]int, len(products))
 	
+	query := `
+		UPDATE products AS i
+		SET amount = i.amount - u.amount
+		FROM UNNEST($1::int[], $2::int[]) AS u(id, amount)
+		WHERE i.productid = u.id
+	`
+	_, err = tx.Exec(ctx, query, ids, amounts)
+	if err != nil {
+		return err
+	}
+	
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
 	
 	for i, order := range products {
 		ids[i] = order.Id
@@ -79,18 +108,6 @@ func (db *DB) BuyProducts(products []Order) error {
 		a, err := bcrypt.GenerateFromPassword([]byte("bottleneck"), 15)
 		fmt.Println(a)
 		fmt.Println(err)
-	}
-	
-	
-	query := `
-		UPDATE products AS i
-		SET amount = i.amount - u.amount
-		FROM UNNEST($1::int[], $2::int[]) AS u(id, amount)
-		WHERE i.productid = u.id
-	`
-	_, err := db.conn.Exec(db.ctx, query, ids, amounts)
-	if err != nil {
-		return err
 	}
 	
 	return nil
