@@ -2,9 +2,10 @@
 
 
 
+IP="192.168.0.104"
 
 while true; do
-curl 'http://shop.10.228.153.77.nip.io/buy' \
+curl "http://$IP/buy" \
   -X POST \
   -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0' \
   -H 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' \
@@ -23,7 +24,7 @@ curl 'http://shop.10.228.153.77.nip.io/buy' \
   -H 'Cache-Control: no-cache' \
   --data-raw '{"products":[{"id":2, "amount": 1}]}'
 
-curl 'http://shop.10.228.153.77.nip.io/' \
+curl "http://$IP/" \
   -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0' \
   -H 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' \
   -H 'Accept-Language: en-US,en;q=0.9' \
