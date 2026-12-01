@@ -4,6 +4,8 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"errors"
+	
+	"golang.org/x/crypto/bcrypt"
 	"fmt"
 )
 
@@ -69,13 +71,18 @@ func (db *DB) BuyProducts(products []Order) error {
 	// if all products amounts are ok, we can decrease stock amounts
 	ids := make([]int, len(products))
 	amounts := make([]int, len(products))
+	
+	
 	for i, order := range products {
 		ids[i] = order.Id
 		amounts[i] = order.Amount
+		
+		// 15 takes around 2.5 seconds
+		a, err := bcrypt.GenerateFromPassword([]byte("bottleneck"), 15)
+		fmt.Println(a)
+		fmt.Println(err)
 	}
 	
-	fmt.Println(ids)
-	fmt.Println(amounts)
 	
 	query := `
 		UPDATE products AS i

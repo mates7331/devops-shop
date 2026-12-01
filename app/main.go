@@ -8,6 +8,8 @@ import (
 	"os"
 	
 	"github.com/gin-gonic/gin"
+	
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 func main() {
@@ -32,6 +34,8 @@ func main() {
 	
 	r.GET("/", func(c *gin.Context) {
 		var res gin.H = make(gin.H)
+		
+		// {"products":[{"id":1, "amount": 20}]}
 		
 		products, err := db.GetProducts()
 		if err != nil {
@@ -72,12 +76,8 @@ func main() {
 	
 		c.JSON(http.StatusOK, res)
 	})
-
-	r.GET("/ping", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"message": "pong",
-		})
-	})
+	
+	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 
 	r.Run()
 }
