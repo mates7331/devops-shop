@@ -1,6 +1,7 @@
 1. build the Dockerfile
 
 ```
+cd app
 podman build -f Dockerfile -t devops-shop:prod .
 ```
 
@@ -16,5 +17,35 @@ omit `--network=host` if accessing localhost isn't required
 3. kill
 
 ```
-podman kill devops-study
+podman kill devops-shop
+```
+
+4. load docker image to k3s
+
+```
+podman save -o image.tar devops-shop:prod
+sudo /usr/local/bin/k3s ctr images import image.tar
+rm image.tar
+```
+
+5. run k3s deployment
+
+```
+cd k3s
+kubectl apply -f deploy.yaml
+```
+
+6. stop k3s deployment
+
+```
+cd k3s
+kubectl delete -f deploy.yaml
+```
+
+---
+
+k3s commands
+
+```
+kubectl get pods
 ```

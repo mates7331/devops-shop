@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: devops-shop
+  name: devops-shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: devops-shop
+  strategy: {}
+  template:
+    metadata:
+      labels:
+        app: devops-shop
+    spec:
+      hostNetwork: true
+      containers:
+      - image: localhost/devops-shop:prod
+        name: devops-shop
+        ports:
+        - containerPort: 8080
+        resources:
+          requests:
+            cpu: "200m"
+          limits:
+            cpu: "400m"
+status: {}
