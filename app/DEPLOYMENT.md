@@ -16,5 +16,5 @@ omit `--network=host` if accessing localhost isn't required
 3. kill
 
 ```
-podman kill devops-study
+podman kill devops-shop
 ```
