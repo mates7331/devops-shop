@@ -91,7 +91,6 @@ func (db *DB) BuyProducts(ctx context.Context, products []Order) error {
 		FROM UNNEST($1::int[], $2::int[]) AS u(id, amount)
 		WHERE i.productid = u.id
 	`
-	_, err = tx.Exec(ctx, query, ids, amounts)
 	if err != nil {
 		return err
 	}
@@ -105,10 +104,10 @@ func (db *DB) BuyProducts(ctx context.Context, products []Order) error {
 		amounts[i] = order.Amount
 		
 		// 15 takes around 2.5 seconds
-		a, err := bcrypt.GenerateFromPassword([]byte("bottleneck"), 15)
-		fmt.Println(a)
-		fmt.Println(err)
+		// a, err := bcrypt.GenerateFromPassword([]byte("bottleneck"), 15)
 	}
+	
+	_, err = tx.Exec(ctx, query, ids, amounts)
 	
 	return nil
 }
