@@ -1,14 +1,12 @@
-FROM alpine:edge
+FROM golang:1.27.4-alpine3.24
 
 WORKDIR /src
 
 COPY . .
 
-RUN apk update
-RUN apk add go
-RUN go build -o /bin/eshop-backend
+RUN CGOENABLED=0 go build -ldflags="-s -w" -o /bin/eshop-backend
 
-FROM alpine:edge
+FROM alpine:3.24
 
 COPY --from=0 /bin/eshop-backend /bin/eshop-backend
 

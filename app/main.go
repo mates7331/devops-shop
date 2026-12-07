@@ -6,11 +6,14 @@ import (
 	
 	"fmt"
 	"os"
+	"sync/atomic"
 	
 	"github.com/gin-gonic/gin"
 	
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
+
+var isReady atomic.Bool
 
 func main() {
 	ctx := context.Background()
@@ -46,8 +49,9 @@ func main() {
 		
 		products, err := db.GetProducts(c.Request.Context())
 		if err != nil {
-			// TODO maybe handle nicely? don't send go error to client
-			res["error"] = err.Error()
+			// TODO log error to db
+			// res["error"] = err.Error()
+			res["error"] = "unexpected error has occurred"
 			c.JSON(http.StatusBadRequest, res)
 			return
 		}
@@ -76,7 +80,9 @@ func main() {
 		
 		err = db.BuyProducts(c.Request.Context(), req.Products)
 		if err != nil {
-			res["error"] = err.Error()
+			// TODO log error to db
+			// res["error"] = err.Error()
+			res["error"] = "unexpected error has occurred"
 			c.JSON(http.StatusBadRequest, res)
 			return
 		}
@@ -85,6 +91,31 @@ func main() {
 	})
 	
 	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
+	
+	
+	// Liveness: is the process alive?
+	r.GET("/healthz", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"status": "alive"})
+	})
+
+	// Readiness: can we serve traffic?
+	r.GET("/readyz", func(c *gin.Context) {
+		if !isReady.Load() {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not ready"})
+			return
+		}
+
+		// Check database connectivity
+		if err := db.pool.Ping(ctx); err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{
+				"status": "not ready",
+				"reason": "database unreachable",
+			})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"status": "ready"})
+	})
 
 	r.Run()
 }

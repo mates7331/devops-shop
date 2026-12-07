@@ -6,8 +6,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"errors"
 	
-	"golang.org/x/crypto/bcrypt"
-	"fmt"
+	// "golang.org/x/crypto/bcrypt"
+	// "fmt"
 )
 
 type DB struct {
