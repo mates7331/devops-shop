@@ -4,7 +4,7 @@ WORKDIR /src
 
 COPY . .
 
-RUN CGOENABLED=0 go build -ldflags="-s -w" -o /bin/eshop-backend
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /bin/eshop-backend
 
 FROM alpine:3.24
 

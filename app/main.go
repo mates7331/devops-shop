@@ -6,25 +6,25 @@ import (
 	
 	"fmt"
 	"os"
-	"sync/atomic"
 	
 	"github.com/gin-gonic/gin"
 	
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-var isReady atomic.Bool
+func MustGetenv(key string) string {
+	val, ok := os.LookupEnv(key)
+	if !ok || val == "" {
+		panic(fmt.Sprintf("environment variable %s is not set", key))
+	}
+	return val
+}
+
 
 func main() {
 	ctx := context.Background()
 	
-	dbURL := os.Getenv("DB_URL")
-	if dbURL == "" {
-		dbURL = "postgres://development:development@localhost:5432/devopseshop"
-		fmt.Println("DB_URL not set")
-	}
-	
-	db, err := NewDB(ctx, dbURL)
+	db, err := NewDB(ctx, "") // reads from env vars
 	if err != nil {
 		panic(err)
 	}
@@ -100,13 +100,8 @@ func main() {
 
 	// Readiness: can we serve traffic?
 	r.GET("/readyz", func(c *gin.Context) {
-		if !isReady.Load() {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not ready"})
-			return
-		}
-
-		// Check database connectivity
-		if err := db.pool.Ping(ctx); err != nil {
+		err := db.pool.Ping(ctx)
+		if err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{
 				"status": "not ready",
 				"reason": "database unreachable",

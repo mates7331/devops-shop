@@ -1,0 +1,38 @@
+services:
+  backend:
+    build: .
+    environment:
+      PGHOST: db
+      PGPORT: ${DB_PORT}
+
+      PGUSER: ${DB_USER}
+      PGPASSWORD: ${DB_PASSWORD}
+
+      PGDATABASE: ${DB_NAME}
+
+      PGSSLMODE: disable
+    ports:
+      - "127.0.0.1:3000:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: docker.io/library/postgres:18-alpine
+    restart: always
+    shm_size: 128mb
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  adminer:
+    image: docker.io/library/adminer
+    restart: always
+    ports:
+      - 8080:8080

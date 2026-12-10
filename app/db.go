@@ -8,6 +8,11 @@ import (
 	
 	// "golang.org/x/crypto/bcrypt"
 	// "fmt"
+
+
+	// "github.com/golang-migrate/migrate/v4"
+	// _ "github.com/golang-migrate/migrate/v4/database/postgres"
+	// _ "github.com/golang-migrate/migrate/v4/source/github"
 )
 
 type DB struct {
@@ -33,9 +38,9 @@ func (db *DB) Close() {
 }
 
 type Product struct {
-	Name string
-	ProductID int
-	Amount int
+	Name string `json:"name"`
+	ProductID int `json:"productid"`
+	Amount int `json:"amount"`
 }
 
 func (db *DB) GetProducts(ctx context.Context) ([]Product, error) {
@@ -51,11 +56,12 @@ func (db *DB) GetProducts(ctx context.Context) ([]Product, error) {
 }
 
 type Order struct {
-	Id int
-	Amount int
+	Id int `json:"id"`
+	Amount int `json:"amount"`
 }
 
-var ErrNotEnoughStock = errors.New("not enough in stock")
+var ErrNotEnoughStock = errors.New("not enough products in stock")
+var ErrInvalidOrderAmount = errors.New("invalid order amount")
 
 func (db *DB) BuyProducts(ctx context.Context, products []Order) error {
 	tx, err := db.pool.Begin(ctx)
@@ -67,37 +73,13 @@ func (db *DB) BuyProducts(ctx context.Context, products []Order) error {
 
 	// find
 	for _, order := range products {
-		var name string
-		var amount int
-		
-		query := `SELECT name, amount FROM products WHERE productid=$1`
-		err := tx.QueryRow(ctx, query, order.Id).Scan(&name, &amount)
-		if err != nil {
-			return err
-		}
-		
-		if amount < order.Amount {
-			return ErrNotEnoughStock
+		if order.Amount <= 0 {
+			return ErrInvalidOrderAmount
 		}
 	}
 	
-	// if all products amounts are ok, we can decrease stock amounts
 	ids := make([]int, len(products))
 	amounts := make([]int, len(products))
-	
-	query := `
-		UPDATE products AS i
-		SET amount = i.amount - u.amount
-		FROM UNNEST($1::int[], $2::int[]) AS u(id, amount)
-		WHERE i.productid = u.id
-	`
-	if err != nil {
-		return err
-	}
-	
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
 	
 	for i, order := range products {
 		ids[i] = order.Id
@@ -107,7 +89,51 @@ func (db *DB) BuyProducts(ctx context.Context, products []Order) error {
 		// a, err := bcrypt.GenerateFromPassword([]byte("bottleneck"), 15)
 	}
 	
+	for _, order := range products {
+		query := `
+			SELECT productid, amount
+			FROM products
+			WHERE productid = ANY($1::int[])
+			ORDER BY productid
+			FOR UPDATE
+		`
+		
+		rows, err := tx.Query(ctx, query, order.Id)
+		defer rows.Close()
+		
+		for rows.Next() {
+			var name string
+			var amount int
+		
+			err = rows.Scan(&name, &amount)
+			if err != nil {
+				return err
+			}
+			
+			if amount < order.Amount {
+				return ErrNotEnoughStock
+			}
+		}
+	}
+	
+	// if all products amounts are ok, we can decrease stock amounts
+	
+	query := `
+		UPDATE products AS i
+		SET amount = i.amount - u.amount
+		FROM UNNEST($1::int[], $2::int[]) AS u(id, amount)
+		WHERE i.productid = u.id
+	`
+	
 	_, err = tx.Exec(ctx, query, ids, amounts)
+	if err != nil {
+		return err
+	}
+	
+	err = tx.Commit(ctx)
+	if err != nil {
+		return err
+	}
 	
 	return nil
 }
