@@ -29,6 +29,11 @@ func main() {
 		panic(err)
 	}
 	
+	err = RunMigrations(db.pool)
+	if err != nil {
+		panic(err)
+	}
+	
 	hostname, err := os.Hostname()
 	if err != nil {
 		panic(err)

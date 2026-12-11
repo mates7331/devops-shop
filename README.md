@@ -7,10 +7,10 @@ devops-eshop/
 │   ├── db.go                 
 │   ├── go.mod
 │   ├── Dockerfile              # Multi-stage build (scratch/alpine image ~15 MB)
-│   └── README.md		# API dokumentace
+│   └── README.md               # API dokumentace
 ├── k3s/
 │   ├── postgres.yaml           # StatefulSet/Deployment + Service pro PostgreSQL
-│   ├── deploym.yaml            # Deployment e-shopu + nastavené CPU/RAM limity
+│   ├── deploy.yaml             # Deployment e-shopu + nastavené CPU/RAM limity
 │   ├── svc.yaml                # Load balancer - ClusterIP + Ingress (Traefik)
 │   └── hpa.yaml                # HorizontalPodAutoscaler (min: 1, max: 8, targetCPU: 50%)
 ├── sql/                        # Adresář s bash scripty, které inicializují tabulky v databázi

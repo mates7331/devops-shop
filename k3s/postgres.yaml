@@ -62,9 +62,8 @@ spec:
               readOnly: true
       volumes:
         - name: postgres-storage
-          hostPath:
-            path: /var/lib/rancher/k3s/storage/postgres-data
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: postgres-pvc
         - name: init-scripts
           configMap:
             name: postgres-init-scripts
@@ -96,3 +95,15 @@ data:
     INSERT INTO products(name, amount) VALUES ('procesor', 128);
     INSERT INTO products(name, amount) VALUES ('fillament', 8000);
     INSERT INTO products(name, amount) VALUES ('laptop', 500);
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  # storageClassName: standard # Optional: omit to use the cluster's default StorageClass
+  resources:
+    requests:
+      storage: 10Gi

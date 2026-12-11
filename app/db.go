@@ -5,14 +5,17 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"errors"
+	"fmt"
 	
 	// "golang.org/x/crypto/bcrypt"
-	// "fmt"
 
-
-	// "github.com/golang-migrate/migrate/v4"
-	// _ "github.com/golang-migrate/migrate/v4/database/postgres"
-	// _ "github.com/golang-migrate/migrate/v4/source/github"
+	"github.com/golang-migrate/migrate/v4"
+	pgxdriver "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
+	"github.com/jackc/pgx/v5/stdlib"	
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+	
+	"embed"
 )
 
 type DB struct {
@@ -21,6 +24,9 @@ type DB struct {
 
 func NewDB(ctx context.Context, databaseUrl string) (*DB, error) {
 	pool, err := pgxpool.New(ctx, databaseUrl)
+	connStr := pool.Config().ConnString()
+	fmt.Println("connecting")
+	fmt.Println(connStr)
 	if err != nil {
 		return nil, err
 	}
@@ -31,6 +37,41 @@ func NewDB(ctx context.Context, databaseUrl string) (*DB, error) {
 	}
 
 	return &DB{pool: pool}, nil
+}
+
+//go:embed migrations/*.sql
+var migrationsFS embed.FS
+
+func RunMigrations(pool *pgxpool.Pool) error {
+	// Bridge *pgxpool.Pool to *sql.DB
+	sourceDriver, err := iofs.New(migrationsFS, "migrations")
+	if err != nil {
+		return err
+	}
+	
+	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+
+	driver, err := pgxdriver.WithInstance(db, &pgxdriver.Config{})
+	if err != nil {
+		return err
+	}
+
+	m, err := migrate.NewWithInstance(
+		"iofs",
+		sourceDriver,
+		"pgx5",
+		driver,
+	)
+	if err != nil {
+		return err
+	}
+
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return err
+	}
+
+	return nil
 }
 
 func (db *DB) Close() {
