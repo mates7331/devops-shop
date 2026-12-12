@@ -6,14 +6,14 @@
 
 ```
 {
-	"stock": [
+	"pod_hostname": string
+	"pod_ip": string
+
+	"products": [
 		"name": string,
 		"id": number,
 		"amount": number
 	],
-	
-	"pod_hostname": string, //pouze pro diagnozu autoscalingu
-	"pod_ip": string
 }
 ```
 

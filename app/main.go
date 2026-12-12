@@ -12,16 +12,28 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
+func MustGetenv(key string) string {
+	val, ok := os.LookupEnv(key)
+	if !ok || val == "" {
+		panic(fmt.Sprintf("environment variable %s is not set", key))
+	}
+	return val
+}
+
+
 func main() {
 	ctx := context.Background()
-	
-	dbURL := os.Getenv("DB_URL")
-	if dbURL == "" {
-		dbURL = "postgres://development:development@localhost:5432/devopseshop"
-		fmt.Println("DB_URL not set")
+	db, err := NewDB(ctx, "") // reads from env vars
+	if err != nil {
+		panic(err)
 	}
 	
-	db, err := NewDB(ctx, dbURL)
+	err = RunMigrations(db.pool)
+	if err != nil {
+		panic(err)
+	}
+	
+	err = RunSeed(ctx, db.pool)
 	if err != nil {
 		panic(err)
 	}
@@ -44,10 +56,11 @@ func main() {
 		
 		// {"products":[{"id":1, "amount": 20}]}
 		
-		products, err := db.GetProducts()
+		products, err := db.GetProducts(c.Request.Context())
 		if err != nil {
-			// TODO maybe handle nicely? don't send go error to client
-			res["error"] = err.Error()
+			// TODO log error to db
+			// res["error"] = err.Error()
+			res["error"] = "unexpected error has occurred"
 			c.JSON(http.StatusBadRequest, res)
 			return
 		}
@@ -74,9 +87,11 @@ func main() {
 			return
 		}
 		
-		err = db.BuyProducts(req.Products)
+		err = db.BuyProducts(c.Request.Context(), req.Products)
 		if err != nil {
-			res["error"] = err.Error()
+			// TODO log error to db
+			// res["error"] = err.Error()
+			res["error"] = "unexpected error has occurred"
 			c.JSON(http.StatusBadRequest, res)
 			return
 		}
@@ -85,6 +100,26 @@ func main() {
 	})
 	
 	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
+	
+	
+	// Liveness: is the process alive?
+	r.GET("/healthz", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"status": "alive"})
+	})
+
+	// Readiness: can we serve traffic?
+	r.GET("/readyz", func(c *gin.Context) {
+		err := db.pool.Ping(ctx)
+		if err != nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{
+				"status": "not ready",
+				"reason": "database unreachable",
+			})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"status": "ready"})
+	})
 
 	r.Run()
 }

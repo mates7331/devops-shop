@@ -37,4 +37,3 @@ then
 	echo "	user and database works as intended"
 	echo "	successfully created and dropped table"
 fi
-
