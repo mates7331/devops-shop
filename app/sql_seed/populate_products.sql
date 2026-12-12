@@ -1,4 +1,5 @@
-INSERT INTO roles (productID, name, amount) 
+INSERT INTO products (productID, name, amount) 
+OVERRIDING SYSTEM VALUE
 VALUES 
 	(1, 'procesor', 128),
 	(2, 'filament', 2000),
@@ -40,4 +41,4 @@ VALUES
 	(38, 'stlačený vzduch ve spreji', 480),
 	(39, 'čisticí sada na monitory', 320),
 	(40, 'držák na dva monitory', 62)
-ON CONFLICT (productID) DO NOTHING;
+ON CONFLICT (productID) DO UPDATE SET name = EXCLUDED.name, amount = EXCLUDED.amount;

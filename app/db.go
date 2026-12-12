@@ -24,9 +24,7 @@ type DB struct {
 
 func NewDB(ctx context.Context, databaseUrl string) (*DB, error) {
 	pool, err := pgxpool.New(ctx, databaseUrl)
-	connStr := pool.Config().ConnString()
-	fmt.Println("connecting")
-	fmt.Println(connStr)
+	// connStr := pool.Config().ConnString()
 	if err != nil {
 		return nil, err
 	}
@@ -74,13 +72,36 @@ func RunMigrations(pool *pgxpool.Pool) error {
 	return nil
 }
 
+//go:embed sql_seed/*.sql
+var seedFS embed.FS
+
+func RunSeed(ctx context.Context, pool *pgxpool.Pool) error {
+	entries, err := seedFS.ReadDir("sql_seed")
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		sqlBytes, err := seedFS.ReadFile("sql_seed/" + entry.Name())
+		if err != nil {
+			return err
+		}
+		if _, err := pool.Exec(ctx, string(sqlBytes)); err != nil {
+			return fmt.Errorf("seed %s: %w", entry.Name(), err)
+		}
+	}
+	return nil
+}
+
 func (db *DB) Close() {
 	db.pool.Close()
 }
 
 type Product struct {
 	Name string `json:"name"`
-	ProductID int `json:"productid"`
+	ProductID int `json:"-"`
 	Amount int `json:"amount"`
 }
 
@@ -103,6 +124,7 @@ type Order struct {
 
 var ErrNotEnoughStock = errors.New("not enough products in stock")
 var ErrInvalidOrderAmount = errors.New("invalid order amount")
+var ErrInvalidProduct = errors.New("invalid product id")
 
 func (db *DB) BuyProducts(ctx context.Context, products []Order) error {
 	tx, err := db.pool.Begin(ctx)
@@ -122,44 +144,57 @@ func (db *DB) BuyProducts(ctx context.Context, products []Order) error {
 	ids := make([]int, len(products))
 	amounts := make([]int, len(products))
 	
+	idToAmountMap := make(map[int]int)
+	
 	for i, order := range products {
 		ids[i] = order.Id
 		amounts[i] = order.Amount
+		
+		idToAmountMap[order.Id] = order.Amount
 		
 		// 15 takes around 2.5 seconds
 		// a, err := bcrypt.GenerateFromPassword([]byte("bottleneck"), 15)
 	}
 	
-	for _, order := range products {
-		query := `
-			SELECT productid, amount
-			FROM products
-			WHERE productid = ANY($1::int[])
-			ORDER BY productid
-			FOR UPDATE
-		`
-		
-		rows, err := tx.Query(ctx, query, order.Id)
-		defer rows.Close()
-		
-		for rows.Next() {
-			var name string
-			var amount int
-		
-			err = rows.Scan(&name, &amount)
-			if err != nil {
-				return err
-			}
-			
-			if amount < order.Amount {
-				return ErrNotEnoughStock
-			}
+	query := `
+		SELECT productid, name, amount
+		FROM products
+		WHERE productid = ANY($1::int[])
+		ORDER BY productid
+		FOR UPDATE
+	`
+	
+	rows, err := tx.Query(ctx, query, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	
+	rowsRead := 0
+	for rows.Next() {
+		var id int
+		var name string
+		var amount int
+	
+		err = rows.Scan(&id, &name, &amount)
+		if err != nil {
+			return err
 		}
+		
+		if idToAmountMap[id] > amount {
+			return ErrNotEnoughStock
+		}
+		
+		rowsRead += 1
+	}
+	
+	if rowsRead != len(ids) {
+		return ErrInvalidProduct
 	}
 	
 	// if all products amounts are ok, we can decrease stock amounts
 	
-	query := `
+	query = `
 		UPDATE products AS i
 		SET amount = i.amount - u.amount
 		FROM UNNEST($1::int[], $2::int[]) AS u(id, amount)

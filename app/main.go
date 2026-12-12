@@ -23,13 +23,17 @@ func MustGetenv(key string) string {
 
 func main() {
 	ctx := context.Background()
-	
 	db, err := NewDB(ctx, "") // reads from env vars
 	if err != nil {
 		panic(err)
 	}
 	
 	err = RunMigrations(db.pool)
+	if err != nil {
+		panic(err)
+	}
+	
+	err = RunSeed(ctx, db.pool)
 	if err != nil {
 		panic(err)
 	}
