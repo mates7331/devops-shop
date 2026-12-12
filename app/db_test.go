@@ -6,9 +6,53 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"os"
 	
 	"sync"
+	
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
+
+var testDB *DB
+
+func TestMain(m *testing.M) {
+	ctx := context.Background()
+
+	pgContainer, err := postgres.Run(ctx,
+		"docker.io/library/postgres:18-alpine",
+		postgres.WithDatabase("testdb"),
+		postgres.WithUsername("test"),
+		postgres.WithPassword("test"),
+		postgres.BasicWaitStrategies(),
+	)
+	
+	if err != nil {
+		log.Fatalf("failed to start postgres container: %v", err)
+	}
+
+	connStr, err := pgContainer.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		log.Fatalf("failed to get connection string: %v", err)
+	}
+
+	testDB, err = NewDB(ctx, connStr)
+	if err != nil {
+		log.Fatalf("NewDB failed: %v", err)
+	}
+	if err := RunMigrations(testDB.pool); err != nil {
+		log.Fatalf("RunMigrations failed: %v", err)
+	}
+	if err := RunSeed(ctx, testDB.pool); err != nil {
+		log.Fatalf("RunSeed failed: %v", err)
+	}
+
+	code := m.Run()
+
+	testDB.Close()
+	pgContainer.Terminate(ctx)
+	os.Exit(code)
+}
 
 func getAmounts(db *DB, ctx context.Context) (map[int]int, error) {
 	res := make(map[int]int) // id -> amount
@@ -27,15 +71,11 @@ func getAmounts(db *DB, ctx context.Context) (map[int]int, error) {
 
 func TestTwoPurchasesOneIncorrect(t *testing.T) {
 	ctx := context.Background()
-	db, err := NewDB(ctx, "")
-	if err != nil {
-		t.Errorf("NewDB returned err: %v", err)
-	}
 	
 	secondProductAmount := 0
 	// fetch second product amount before sending purchase
 	{
-		products, err := db.GetProducts(ctx)
+		products, err := testDB.GetProducts(ctx)
 		if err != nil {
 			t.Errorf("GetProducts returned error: %v", err)
 		}
@@ -52,14 +92,14 @@ func TestTwoPurchasesOneIncorrect(t *testing.T) {
 		products = append(products, Order{2, 1}) // valid
 		products = append(products, Order{3, 10000}) // invalid, not enough in stock
 		
-		err = db.BuyProducts(ctx, products)
+		err := testDB.BuyProducts(ctx, products)
 		if err == nil {
 			t.Errorf("BuyProducts didn't return error")
 		}
 	}
 	
 	{
-		products, err := db.GetProducts(ctx)
+		products, err := testDB.GetProducts(ctx)
 		if err != nil {
 			t.Errorf("GetProducts returned error: %v", err)
 		}
@@ -74,15 +114,11 @@ func TestTwoPurchasesOneIncorrect(t *testing.T) {
 
 func TestPurchase(t *testing.T) {
 	ctx := context.Background()
-	db, err := NewDB(ctx, "")
-	if err != nil {
-		t.Errorf("NewDB returned err: %v", err)
-	}
 	
 	const secondDecreaseBy = 2
 	const thirdDecreaseBy = 2
 	
-	oldAmounts, err := getAmounts(db, ctx)
+	oldAmounts, err := getAmounts(testDB, ctx)
 	if err != nil {
 		t.Error(err)
 		
@@ -93,13 +129,13 @@ func TestPurchase(t *testing.T) {
 		products = append(products, Order{2, secondDecreaseBy})
 		products = append(products, Order{3, thirdDecreaseBy})
 		
-		err = db.BuyProducts(ctx, products)
+		err = testDB.BuyProducts(ctx, products)
 		if err != nil {
 			t.Errorf("BuyProducts returned error: %v", err)
 		}
 	}
 	
-	newAmounts, err := getAmounts(db, ctx)
+	newAmounts, err := getAmounts(testDB, ctx)
 	if err != nil {
 		t.Error(err)
 	}
@@ -116,10 +152,6 @@ func TestPurchase(t *testing.T) {
 
 func TestPurchaseConcurrent(t *testing.T) {
 	ctx := context.Background()
-	db, err := NewDB(ctx, "")
-	if err != nil {
-		t.Errorf("NewDB returned err: %v", err)
-	}
 	
 	const workers = 20
 	
@@ -129,7 +161,7 @@ func TestPurchaseConcurrent(t *testing.T) {
 	products := make([]Order, 0)
 	products = append(products, Order{id, amount})
 	
-	oldAmounts, err := getAmounts(db, ctx)
+	oldAmounts, err := getAmounts(testDB, ctx)
 	if err != nil {
 		t.Error(err)
 	}
@@ -138,7 +170,7 @@ func TestPurchaseConcurrent(t *testing.T) {
 	
 	for i := 0; i < workers; i++ {
 		wg.Go(func () {
-			if err := db.BuyProducts(ctx, products); err != nil {
+			if err := testDB.BuyProducts(ctx, products); err != nil {
 				t.Errorf("BuyProducts returned error: %v", err)
 			}
 		})
@@ -146,7 +178,7 @@ func TestPurchaseConcurrent(t *testing.T) {
 	
 	wg.Wait()
 	
-	newAmounts, err := getAmounts(db, ctx)
+	newAmounts, err := getAmounts(testDB, ctx)
 	if err != nil {
 		t.Error(err)
 	}
@@ -160,10 +192,6 @@ func TestPurchaseConcurrent(t *testing.T) {
 
 func TestPurchaseNonExistentProduct(t *testing.T) {
 	ctx := context.Background()
-	db, err := NewDB(ctx, "")
-	if err != nil {
-		t.Errorf("NewDB returned err: %v", err)
-	}
 	
 	const id = 1337
 	const amount = 1
@@ -171,7 +199,7 @@ func TestPurchaseNonExistentProduct(t *testing.T) {
 	products := make([]Order, 0)
 	products = append(products, Order{id, amount})
 	
-	err = db.BuyProducts(ctx, products)
+	err := testDB.BuyProducts(ctx, products)
 	if err == nil {
 		t.Errorf("BuyProducts didn't return error")
 	}

@@ -61,6 +61,7 @@ func RunMigrations(pool *pgxpool.Pool) error {
 		"pgx5",
 		driver,
 	)
+	defer m.Close()
 	if err != nil {
 		return err
 	}
